@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rogue Airfryer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #140f0c;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #fff8ee;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      background: rgba(24, 16, 11, 0.82);
+      border: 2px solid rgba(255, 184, 77, 0.35);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(6px);
+    }
+
+    .pill.accent {
+      border-color: #ff9d2e;
+      color: #ffd07b;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      background: rgba(34, 22, 14, 0.9);
+      border: 2px solid rgba(255, 204, 112, 0.45);
+      color: #fff8ee;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hud-btn:hover {
+      background: rgba(58, 36, 22, 0.95);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(12, 8, 5, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 20;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #271911 0%, #19100b 100%);
+      border: 2px solid rgba(255, 166, 56, 0.45);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 30px;
+      line-height: 1.05;
+      color: #ffb84d;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .subtitle {
+      margin: 0 0 16px;
+      color: #e4c9a6;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .section-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: #cfa778;
+      font-weight: 800;
+      margin: 14px 0 8px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .choice-btn {
+      flex: 1 1 130px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(255, 194, 102, 0.25);
+      border-radius: 14px;
+      padding: 10px 12px;
+      color: #fff8ee;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.12s ease;
+    }
+
+    .choice-btn.active {
+      background: rgba(255, 157, 46, 0.22);
+      border-color: #ff9d2e;
+      box-shadow: 0 0 0 1px rgba(255, 157, 46, 0.4);
+    }
+
+    .choice-btn.locked {
+      opacity: 0.72;
+    }
+
+    .choice-sub {
+      display: block;
+      font-size: 11px;
+      color: #d6b68d;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    .primary-btn {
+      width: 100%;
+      margin-top: 18px;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(90deg, #ff7b1c 0%, #ffb32c 100%);
+      color: #1a0f07;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(255, 140, 26, 0.35);
+      transition: transform 0.08s ease;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .secondary-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 194, 102, 0.4);
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffe2b5;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 194, 102, 0.2);
+      border-radius: 14px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 20px;
+      font-weight: 900;
+      color: #ffbe55;
+    }
+
+    .stat-name {
+      font-size: 11px;
+      color: #cfa778;
+      margin-top: 2px;
+      font-weight: 700;
+    }
+
+    .share-box {
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #100a07;
+      border: 1px solid rgba(255, 194, 102, 0.35);
+      color: #ffe8c2;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      resize: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffb32c;
+      color: #190e06;
+      font-weight: 900;
+      font-size: 13px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div class="hud-group">
+      <div class="pill accent" id="scoreHud">SCORE: 0</div>
+      <div class="pill" id="bestHud">BEST: 0</div>
+      <div class="pill" id="nuggetHud">NUGGETS: 0</div>
+      <div class="pill" id="comboHud">COMBO: x1</div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="modeSwitchBtn" type="button">MODE: HOLD</button>
+      <button class="hud-btn" id="soundBtn" type="button">SOUND: ON</button>
+      <button class="hud-btn" id="pauseBtn" type="button">PAUSE</button>
+    </div>
+  </div>
+
+  <!-- Start / Menu Overlay -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <h1>Rogue Airfryer</h1>
+      <p class="subtitle">
+        Blast across a chaotic kitchen on a grease-jet! Dodge flying forks, runaway Roombas, and sloshing milk waves while grabbing golden nuggets for score multipliers.
+      </p>
+
+      <div class="section-label">Control Style</div>
+      <div class="row">
+        <button class="choice-btn active" id="ctrlHoldBtn" type="button">
+          Hold to Jet
+          <span class="choice-sub">Hold touch / mouse / Space to thrust up</span>
+        </button>
+        <button class="choice-btn" id="ctrlTapBtn" type="button">
+          Tap to Hop
+          <span class="choice-sub">Tap / Space for quick upward bursts</span>
+        </button>
+      </div>
+
+      <div class="section-label">Fryer Finish (Spend Nuggets to Unlock)</div>
+      <div class="row" id="skinRow"></div>
+
+      <button class="primary-btn" id="startBtn" type="button">START FRYING</button>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="card">
+      <h1>Paused</h1>
+      <p class="subtitle">The heating coils are taking a breather. Press <strong>P</strong> or <strong>Esc</strong> to resume, or <strong>R</strong> to restart.</p>
+      <button class="primary-btn" id="resumeBtn" type="button">RESUME</button>
+      <button class="secondary-btn" id="restartFromPauseBtn" type="button">RESTART RUN</button>
+      <button class="secondary-btn" id="menuFromPauseBtn" type="button">CHANGE SKIN / MODE</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <h1 id="deathReasonTitle">Wiped Out!</h1>
+      <p class="subtitle" id="deathReasonSub">A rogue kitchen hazard cut your run short.</p>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-num" id="finalScore">0</div>
+          <div class="stat-name">SCORE</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="finalBest">0</div>
+          <div class="stat-name">BEST SCORE</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="finalNuggets">0</div>
+          <div class="stat-name">TOTAL NUGGETS</div>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="retryBtn" type="button">PLAY AGAIN (R)</button>
+      <button class="secondary-btn" id="copyChallengeBtn" type="button">COPY FRIEND CHALLENGE</button>
+      <textarea class="share-box" id="challengeText" rows="2" readonly></textarea>
+      <button class="secondary-btn" id="menuFromOverBtn" type="button">SKINS &amp; CONTROLS</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copied!</div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "rogue_airfryer_save_v1";
+
+      const SKINS = [
+        {
+          id: "classic",
+          name: "Matte Black",
+          cost: 0,
+          body: "#2b2d33",
+          trim: "#ff9d2e",
+          accent: "#ffd166",
+          desc: "Default counter classic"
+        },
+        {
+          id: "chrome",
+          name: "Diner Chrome",
+          cost: 15,
+          body: "#cfd8e3",
+          trim: "#4ea8de",
+          accent: "#ffffff",
+          desc: "15 nuggets • Mirror shine"
+        },
+        {
+          id: "lava",
+          name: "Jalapeno Red",
+          cost: 35,
+          body: "#b81d24",
+          trim: "#ffb703",
+          accent: "#ff5400",
+          desc: "35 nuggets • Extra spicy"
+        },
+        {
+          id: "gold",
+          name: "24K Nugget Gold",
+          cost: 70,
+          body: "#d49b1a",
+          trim: "#fff3b0",
+          accent: "#ffe066",
+          desc: "70 nuggets • Pure flex"
+        }
+      ];
+
+      const defaultSave = {
+        bestScore: 0,
+        nuggets: 0,
+        unlockedSkins: ["classic"],
+        selectedSkin: "classic",
+        controlMode: "hold", // "hold" | "tap"
+        soundEnabled: true
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...defaultSave };
+          const parsed = JSON.parse(raw);
+          return {
+            bestScore: Number(parsed.bestScore) || 0,
+            nuggets: Number(parsed.nuggets) || 0,
+            unlockedSkins: Array.isArray(parsed.unlockedSkins) && parsed.unlockedSkins.length
+              ? parsed.unlockedSkins
+              : ["classic"],
+            selectedSkin: SKINS.some(s => s.id === parsed.selectedSkin) ? parsed.selectedSkin : "classic",
+            controlMode: parsed.controlMode === "tap" ? "tap" : "hold",
+            soundEnabled: parsed.soundEnabled !== false
+          };
+        } catch {
+          return { ...defaultSave };
+        }
+      }
+
+      let save = loadSave();
+      function persistSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+        } catch {}
+      }
+
+      // Procedural Web Audio Synthesizer
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+        }
+        ensureCtx() {
+          if (!save.soundEnabled) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        playJet() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(115, now);
+          osc.frequency.exponentialRampToValueAtTime(220, now + 0.08);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        }
+        playHop() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.exponentialRampToValueAtTime(460, now + 0.11);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        }
+        playNugget(combo = 1) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const pitchBoost = Math.min(combo, 8) * 35;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(580 + pitchBoost, now);
+          osc.frequency.setValueAtTime(840 + pitchBoost, now + 0.055);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        }
+        playCrash() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.34);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // DOM References
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const scoreHud = document.getElementById("scoreHud");
+      const bestHud = document.getElementById("bestHud");
+      const nuggetHud = document.getElementById("nuggetHud");
+      const comboHud = document.getElementById("comboHud");
+
+      const modeSwitchBtn = document.getElementById("modeSwitchBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const pauseBtn = document.getElementById("pauseBtn");
+
+      const startOverlay = document.getElementById("startOverlay");
+      const pauseOverlay = document.getElementById("pauseOverlay");
+      const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+      const ctrlHoldBtn = document.getElementById("ctrlHoldBtn");
+      const ctrlTapBtn = document.getElementById("ctrlTapBtn");
+      const skinRow = document.getElementById("skinRow");
+      const startBtn = document.getElementById("startBtn");
+
+      const resumeBtn = document.getElementById("resumeBtn");
+      const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
+      const menuFromPauseBtn = document.getElementById("menuFromPauseBtn");
+
+      const retryBtn = document.getElementById("retryBtn");
+      const copyChallengeBtn = document.getElementById("copyChallengeBtn");
+      const challengeText = document.getElementById("challengeText");
+      const menuFromOverBtn = document.getElementById("menuFromOverBtn");
+      const deathReasonTitle = document.getElementById("deathReasonTitle");
+      const deathReasonSub = document.getElementById("deathReasonSub");
+      const finalScore = document.getElementById("finalScore");
+      const finalBest = document.getElementById("finalBest");
+      const finalNuggets = document.getElementById("finalNuggets");
+      const toast = document.getElementById("toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 1800);
+      }
+
+      // Canvas Sizing
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      // Game State
+      let state = "menu"; // "menu" | "playing" | "paused" | "gameover"
+      let inputHeld = false;
+      let jetSoundCooldown = 0;
+
+      let score = 0;
+      let distancePoints = 0;
+      let bonusPoints = 0;
+      let combo = 1;
+      let comboTimer = 0;
+      let worldSpeed = 340;
+      let shakeTime = 0;
+      let shakeMagnitude = 0;
+      let flashAlpha = 0;
+      let scrollBg1 = 0;
+      let scrollBg2 = 0;
+      let spawnTimer = 0;
+      let nuggetTimer = 0;
+
+      const player = {
+        x: 120,
+        y: 260,
+        vy: 0,
+        w: 58,
+        h: 46,
+        tilt: 0
+      };
+
+      let hazards = [];
+      let nuggets = [];
+      let particles = [];
+      let floatTexts = [];
+
+      function getCounterTop() {
+        return viewH - Math.max(76, Math.min(115, viewH * 0.15));
+      }
+
+      function getCeilingTop() {
+        return 68;
+      }
+
+      function updateHud() {
+        scoreHud.textContent = `SCORE: ${Math.floor(score)}`;
+        bestHud.textContent = `BEST: ${Math.floor(save.bestScore)}`;
+        nuggetHud.textContent = `NUGGETS: ${save.nuggets}`;
+        comboHud.textContent = `COMBO: x${combo}`;
+        modeSwitchBtn.textContent = `MODE: ${save.controlMode.toUpperCase()}`;
+        soundBtn.textContent = `SOUND: ${save.soundEnabled ? "ON" : "OFF"}`;
+      }
+
+      function renderMenuOptions() {
+        ctrlHoldBtn.classList.toggle("active", save.controlMode === "hold");
+        ctrlTapBtn.classList.toggle("active", save.controlMode === "tap");
+
+        skinRow.innerHTML = "";
+        for (const skin of SKINS) {
+          const unlocked = save.unlockedSkins.includes(skin.id);
+          const selected = save.selectedSkin === skin.id;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `choice-btn${selected ? " active" : ""}${!unlocked ? " locked" : ""}`;
+          btn.innerHTML = `${skin.name}<span class="choice-sub">${
+            selected ? "Equipped" : unlocked ? "Tap to equip" : skin.desc
+          }</span>`;
+          btn.addEventListener("click", () => {
+            if (unlocked) {
+              save.selectedSkin = skin.id;
+              persistSave();
+              renderMenuOptions();
+              showToast(`${skin.name} equipped`);
+            } else if (save.nuggets >= skin.cost) {
+              save.nuggets -= skin.cost;
+              save.unlockedSkins.push(skin.id);
+              save.selectedSkin = skin.id;
+              persistSave();
+              updateHud();
+              renderMenuOptions();
+              sound.playNugget(5);
+              showToast(`Unlocked ${skin.name}!`);
+            } else {
+              sound.playCrash();
+              showToast(`Need ${skin.cost - save.nuggets} more nuggets`);
+            }
+          });
+          skinRow.appendChild(btn);
+        }
+      }
+
+      function setOverlay(which) {
+        startOverlay.classList.toggle("hidden", which !== "menu");
+        pauseOverlay.classList.toggle("hidden", which !== "paused");
+        gameOverOverlay.classList.toggle("hidden", which !== "gameover");
+      }
+
+      function resetRun() {
+        player.x = Math.max(82, Math.min(165, viewW * 0.2));
+        player.y = Math.max(getCeilingTop() + 60, viewH * 0.45);
+        player.vy = 0;
+        player.tilt = 0;
+
+        score = 0;
+        distancePoints = 0;
+        bonusPoints = 0;
+        combo = 1;
+        comboTimer = 0;
+        worldSpeed = 340;
+        spawnTimer = 0.75;
+        nuggetTimer = 0.5;
+        shakeTime = 0;
+        flashAlpha = 0;
+        inputHeld = false;
+
+        hazards = [];
+        nuggets = [];
+        particles = [];
+        floatTexts = [];
+        updateHud();
+      }
+
+      function startGame() {
+        resetRun();
+        state = "playing";
+        setOverlay(null);
+        sound.ensureCtx();
+      }
+
+      function pauseGame() {
+        if (state !== "playing") return;
+        state = "paused";
+        inputHeld = false;
+        setOverlay("paused");
+      }
+
+      function resumeGame() {
+        if (state !== "paused") return;
+        state = "playing";
+        setOverlay(null);
+        sound.ensureCtx();
+      }
+
+      function openMenu() {
+        state = "menu";
+        inputHeld = false;
+        renderMenuOptions();
+        setOverlay("menu");
+      }
+
+      function addFloatText(x, y, text, color = "#ffd166") {
+        floatTexts.push({ x, y, text, color, life: 0.75, maxLife: 0.75 });
+      }
+
+      function spawnBurst(x, y, count, colors, speedMin = 60, speedMax = 240) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = speedMin + Math.random() * (speedMax - speedMin);
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            size: 3 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 0.35 + Math.random() * 0.35,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      function triggerGameOver(title, reason) {
+        if (state === "gameover") return;
+        state = "gameover";
+        inputHeld = false;
+        sound.playCrash();
+        shakeTime = 0.28;
+        shakeMagnitude = 12;
+        flashAlpha = 0.45;
+        spawnBurst(player.x + player.w * 0.5, player.y + player.h * 0.5, 28, ["#ff7b1c", "#ffd166", "#ffffff", "#ff3b30"]);
+
+        const total = Math.floor(score);
+        if (total > save.bestScore) {
+          save.bestScore = total;
+        }
+        persistSave();
+        updateHud();
+
+        deathReasonTitle.textContent = title;
+        deathReasonSub.textContent = reason;
+        finalScore.textContent = String(total);
+        finalBest.textContent = String(Math.floor(save.bestScore));
+        finalNuggets.textContent = String(save.nuggets);
+
+        challengeText.value = `Can you beat ${total} in Rogue Airfryer? My best is ${Math.floor(save.bestScore)} — no excuses.`;
+        setOverlay("gameover");
+      }
+
+      // Hazard & Nugget Spawning
+      function spawnHazard() {
+        const counterTop = getCounterTop();
+        const ceiling = getCeilingTop();
+        const playHeight = counterTop - ceiling;
+        const roll = Math.random();
+
+        if (roll < 0.38) {
+          // Flying Fork
+          const y = ceiling + 24 + Math.random() * Math.max(40, playHeight - 95);
+          hazards.push({
+            type: "fork",
+            x: viewW + 50,
+            y,
+            w: 58,
+            h: 20,
+            vx: -(worldSpeed * (1.12 + Math.random() * 0.25)),
+            vy: Math.sin(Math.random() * 6) * 35,
+            phase: Math.random() * Math.PI * 2,
+            passed: false
+          });
+        } else if (roll < 0.72) {
+          // Runaway Roomba on the counter
+          const w = 56;
+          const h = 24;
+          hazards.push({
+            type: "roomba",
+            x: viewW + 40,
+            y: counterTop - h,
+            w,
+            h,
+            vx: -(worldSpeed * 1.05),
+            vy: 0,
+            hopTimer: 0.6 + Math.random() * 0.8,
+            passed: false
+          });
+        } else {
+          // Sloshing Milk Wave
+          const h = 38 + Math.random() * 28;
+          const y = ceiling + 36 + Math.random() * Math.max(50, playHeight - h - 60);
+          hazards.push({
+            type: "milk",
+            x: viewW + 45,
+            y,
+            w: 52,
+            h,
+            vx: -(worldSpeed * 0.96),
+            vy: 0,
+            wavePhase: Math.random() * Math.PI * 2,
+            passed: false
+          });
+        }
+      }
+
+      function spawnNugget() {
+        const counterTop = getCounterTop();
+        const ceiling = getCeilingTop();
+        const y = ceiling + 36 + Math.random() * Math.max(40, counterTop - ceiling - 90);
+        nuggets.push({
+          x: viewW + 30,
+          y,
+          r: 15,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function rectsOverlap(a, b, pad = 5) {
+        return (
+          a.x + pad < b.x + b.w - pad &&
+          a.x + a.w - pad > b.x + pad &&
+          a.y + pad < b.y + b.h - pad &&
+          a.y + a.h - pad > b.y + pad
+        );
+      }
+
+      function performPrimaryAction() {
+        if (state !== "playing") return;
+        if (save.controlMode === "tap") {
+          player.vy = -450;
+          sound.playHop();
+          spawnBurst(player.x + 12, player.y + player.h, 8, ["#ffb703", "#ff7b1c", "#fff3b0"], 50, 150);
+        } else {
+          inputHeld = true;
+          if (jetSoundCooldown <= 0) {
+            sound.playJet();
+            jetSoundCooldown = 0.085;
+          }
+        }
+      }
+
+      function releasePrimaryAction() {
+        inputHeld = false;
+      }
+
+      // Update Loop
+      function update(dt) {
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+        if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
+        if (jetSoundCooldown > 0) jetSoundCooldown -= dt;
+
+        // Ambient particles even on menu
+        if (state === "menu") {
+          scrollBg1 = (scrollBg1 + 90 * dt) % 600;
+          scrollBg2 = (scrollBg2 + 180 * dt) % 400;
+          return;
+        }
+
+        if (state !== "playing") return;
+
+        worldSpeed = Math.min(720, 340 + distancePoints * 0.22);
+        scrollBg1 = (scrollBg1 + worldSpeed * 0.25 * dt) % 600;
+        scrollBg2 = (scrollBg2 + worldSpeed * 0.65 * dt) % 400;
+
+        // Combo decay
+        if (combo > 1) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) {
+            combo = 1;
+            updateHud();
+          }
+        }
+
+        // Player physics
+        const counterTop = getCounterTop();
+        const ceiling = getCeilingTop();
+
+        if (save.controlMode === "hold") {
+          if (inputHeld) {
+            player.vy -= 1580 * dt;
+            if (jetSoundCooldown <= 0) {
+              sound.playJet();
+              jetSoundCooldown = 0.085;
+            }
+            if (Math.random() < 0.75) {
+              particles.push({
+                x: player.x + 12,
+                y: player.y + player.h,
+                vx: -worldSpeed * 0.45 + (Math.random() - 0.5) * 70,
+                vy: 140 + Math.random() * 140,
+                size: 4 + Math.random() * 5,
+                color: Math.random() < 0.5 ? "#ff9d2e" : "#ffe66d",
+                life: 0.26,
+                maxLife: 0.26
+              });
+            }
+          } else {
+            player.vy += 1180 * dt;
+          }
+          player.vy = Math.max(-520, Math.min(540, player.vy));
+        } else {
+          player.vy += 1320 * dt;
+          player.vy = Math.max(-540, Math.min(560, player.vy));
+        }
+
+        player.y += player.vy * dt;
+        player.tilt = Math.max(-0.42, Math.min(0.45, player.vy * 0.00085));
+
+        if (player.y < ceiling) {
+          player.y = ceiling;
+          if (player.vy < 0) player.vy = 0;
+        }
+
+        if (player.y + player.h >= counterTop) {
+          player.y = counterTop - player.h;
+          if (save.controlMode === "hold" && !inputHeld) {
+            player.vy = 0;
+          } else if (save.controlMode === "tap") {
+            player.vy = 0;
+          }
+        }
+
+        // Distance score
+        distancePoints += (worldSpeed * 0.045) * dt;
+        score = distancePoints + bonusPoints;
+
+        // Spawners
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnHazard();
+          const minGap = Math.max(0.68, 1.38 - worldSpeed * 0.0009);
+          spawnTimer = minGap + Math.random() * 0.55;
+        }
+
+        nuggetTimer -= dt;
+        if (nuggetTimer <= 0) {
+          spawnNugget();
+          nuggetTimer = 1.1 + Math.random() * 1.1;
+        }
+
+        // Update hazards
+        for (let i = hazards.length - 1; i >= 0; i--) {
+          const h = hazards[i];
+          h.x += h.vx * dt;
+
+          if (h.type === "fork") {
+            h.phase += dt * 5.5;
+            h.y += Math.cos(h.phase) * 42 * dt;
+          } else if (h.type === "roomba") {
+            h.hopTimer -= dt;
+            if (h.hopTimer <= 0 && h.y + h.h >= counterTop - 1) {
+              h.vy = -290;
+              h.hopTimer = 1.1 + Math.random() * 0.9;
+            }
+            h.vy += 980 * dt;
+            h.y += h.vy * dt;
+            if (h.y + h.h > counterTop) {
+              h.y = counterTop - h.h;
+              h.vy = 0;
+            }
+          } else if (h.type === "milk") {
+            h.wavePhase += dt * 6;
+            h.y += Math.sin(h.wavePhase) * 28 * dt;
+          }
+
+          if (!h.passed && h.x + h.w < player.x) {
+            h.passed = true;
+            const pts = 10 * combo;
+            bonusPoints += pts;
+            score = distancePoints + bonusPoints;
+            addFloatText(player.x + 20, player.y - 10, `+${pts}`, "#a8ff78");
+          }
+
+          if (rectsOverlap(player, h, 5)) {
+            const reasonMap = {
+              fork: ["Forked!", "A flying dinner fork punctured your airfryer basket."],
+              roomba: ["Roomba Takedown!", "A rogue robot vacuum clipped your grease jet."],
+              milk: ["Short Circuited!", "A sloshing wave of cold milk splashed your coils."]
+            };
+            const [t, s] = reasonMap[h.type] || ["Wiped Out!", "Kitchen chaos got the best of you."];
+            triggerGameOver(t, s);
+            return;
+          }
+
+          if (h.x + h.w < -80) {
+            hazards.splice(i, 1);
+          }
+        }
+
+        // Update nuggets
+        for (let i = nuggets.length - 1; i >= 0; i--) {
+          const n = nuggets[i];
+          n.x -= worldSpeed * 0.92 * dt;
+          n.phase += dt * 5;
+          const drawY = n.y + Math.sin(n.phase) * 7;
+
+          const nBox = { x: n.x - n.r, y: drawY - n.r, w: n.r * 2, h: n.r * 2 };
+          if (rectsOverlap(player, nBox, 2)) {
+            save.nuggets += 1;
+            combo = Math.min(8, combo + 1);
+            comboTimer = 3.6;
+            const gained = 25 * combo;
+            bonusPoints += gained;
+            score = distancePoints + bonusPoints;
+            persistSave();
+            sound.playNugget(combo);
+            spawnBurst(n.x, drawY, 10, ["#ffd166", "#ff9d2e", "#fff8ee"], 60, 180);
+            addFloatText(n.x, drawY - 12, `+${gained} (x${combo})`, "#ffd166");
+            nuggets.splice(i, 1);
+            continue;
+          }
+
+          if (n.x + n.r < -50) {
+            nuggets.splice(i, 1);
+          }
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update floating texts
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+          const ft = floatTexts[i];
+          ft.y -= 42 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatTexts.splice(i, 1);
+        }
+
+        updateHud();
+      }
+
+      // Render Loop
+      function drawKitchenBackground() {
+        const counterTop = getCounterTop();
+
+        // Warm kitchen wall gradient
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, counterTop);
+        wallGrad.addColorStop(0, "#241610");
+        wallGrad.addColorStop(1, "#3b2317");
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, viewW, counterTop);
+
+        // Backsplash tiles (parallax layer 1)
+        ctx.strokeStyle = "rgba(255, 214, 165, 0.08)";
+        ctx.lineWidth = 2;
+        const tileW = 75;
+        const tileH = 52;
+        const offsetX = -(scrollBg1 % tileW);
+        for (let x = offsetX - tileW; x < viewW + tileW; x += tileW) {
+          for (let y = 64; y < counterTop; y += tileH) {
+            ctx.strokeRect(x, y, tileW, tileH);
+          }
+        }
+
+        // Hanging utensils / cabinets silhouette (parallax layer 2)
+        ctx.fillStyle = "rgba(18, 10, 7, 0.45)";
+        const shelfSpan = 200;
+        const shelfOffset = -(scrollBg2 % shelfSpan);
+        for (let x = shelfOffset - shelfSpan; x < viewW + shelfSpan; x += shelfSpan) {
+          ctx.fillRect(x + 25, 76, 90, 10);
+          ctx.fillRect(x + 48, 86, 6, 26);
+          ctx.beginPath();
+          ctx.arc(x + 51, 118, 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Countertop surface
+        const counterGrad = ctx.createLinearGradient(0, counterTop, 0, viewH);
+        counterGrad.addColorStop(0, "#6e472b");
+        counterGrad.addColorStop(0.18, "#4d301c");
+        counterGrad.addColorStop(1, "#24150c");
+        ctx.fillStyle = counterGrad;
+        ctx.fillRect(0, counterTop, viewW, viewH - counterTop);
+
+        // Counter edge trim
+        ctx.fillStyle = "#ff9d2e";
+        ctx.fillRect(0, counterTop, viewW, 5);
+      }
+
+      function drawAirfryer() {
+        const skin = SKINS.find(s => s.id === save.selectedSkin) || SKINS[0];
+        ctx.save();
+        ctx.translate(player.x + player.w * 0.5, player.y + player.h * 0.5);
+        ctx.rotate(player.tilt);
+
+        // Fryer body
+        ctx.fillStyle = skin.body;
+        ctx.strokeStyle = skin.trim;
+        ctx.lineWidth = 3;
+        roundRect(ctx, -player.w * 0.5, -player.h * 0.5, player.w, player.h, 11);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pull-out basket drawer & glowing vent
+        ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+        roundRect(ctx, -player.w * 0.36, -player.h * 0.24, player.w * 0.56, player.h * 0.58, 6);
+        ctx.fill();
+
+        // Digital dial / heat glow
+        ctx.fillStyle = skin.accent;
+        ctx.beginPath();
+        ctx.arc(player.w * 0.31, -2, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Angry/determined eyes on the front
+        ctx.fillStyle = "#fff8ee";
+        ctx.beginPath();
+        ctx.arc(player.w * 0.02, -4, 4.5, 0, Math.PI * 2);
+        ctx.arc(player.w * 0.2, -4, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#140f0c";
+        ctx.beginPath();
+        ctx.arc(player.w * 0.035, -3.5, 2.1, 0, Math.PI * 2);
+        ctx.arc(player.w * 0.215, -3.5, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawHazards() {
+        for (const h of hazards) {
+          if (h.type === "fork") {
+            ctx.save();
+            ctx.translate(h.x + h.w * 0.5, h.y + h.h * 0.5);
+            // Handle
+            ctx.fillStyle = "#d8dee9";
+            ctx.fillRect(-h.w * 0.5, -3, h.w * 0.58, 6);
+            // Prongs (pointing left)
+            ctx.fillRect(-h.w * 0.5, -9, 16, 3);
+            ctx.fillRect(-h.w * 0.5, -1.5, 16, 3);
+            ctx.fillRect(-h.w * 0.5, 6, 16, 3);
+            ctx.restore();
+          } else if (h.type === "roomba") {
+            ctx.save();
+            ctx.translate(h.x + h.w * 0.5, h.y + h.h * 0.5);
+            ctx.fillStyle = "#2b2f36";
+            ctx.strokeStyle = "#ff4d4d";
+            ctx.lineWidth = 2.5;
+            roundRect(ctx, -h.w * 0.5, -h.h * 0.5, h.w, h.h, 11);
+            ctx.fill();
+            ctx.stroke();
+            // Bumper light
+            ctx.fillStyle = "#ff4d4d";
+            ctx.fillRect(-h.w * 0.45, -4, 7, 8);
+            ctx.restore();
+          } else if (h.type === "milk") {
+            ctx.save();
+            ctx.translate(h.x + h.w * 0.5, h.y + h.h * 0.5);
+            ctx.fillStyle = "#f4f9ff";
+            ctx.strokeStyle = "#90e0ef";
+            ctx.lineWidth = 2.5;
+            roundRect(ctx, -h.w * 0.5, -h.h * 0.5, h.w, h.h, 14);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawNuggets() {
+        for (const n of nuggets) {
+          const drawY = n.y + Math.sin(n.phase) * 7;
+          ctx.save();
+          ctx.translate(n.x, drawY);
+          ctx.fillStyle = "#ffb703";
+          ctx.strokeStyle = "#fff3b0";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, n.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawParticlesAndText() {
+        for (const p of particles) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.font = "900 15px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        for (const ft of floatTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function roundRect(context, x, y, w, h, r) {
+        const radius = Math.min(r, w * 0.5, h * 0.5);
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.arcTo(x + w, y, x + w, y + h, radius);
+        context.arcTo(x + w, y + h, x, y + h, radius);
+        context.arcTo(x, y + h, x, y, radius);
+        context.arcTo(x, y, x + w, y, radius);
+        context.closePath();
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTime > 0) {
+          const sx = (Math.random() - 0.5) * shakeMagnitude * 2;
+          const sy = (Math.random() - 0.5) * shakeMagnitude * 2;
+          ctx.translate(sx, sy);
+        }
+
+        drawKitchenBackground();
+        drawNuggets();
+        drawHazards();
+        drawAirfryer();
+        drawParticlesAndText();
+
+        if (flashAlpha > 0) {
+          ctx.fillStyle = `rgba(255, 110, 40, ${flashAlpha})`;
+          ctx.fillRect(0, 0, viewW, viewH);
+        }
+
+        ctx.restore();
+      }
+
+      // Main 60fps Loop with Delta-Time Clamping
+      let lastTime = performance.now();
+      function loop(now) {
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        const dt = Math.min(0.05, Math.max(0, rawDt));
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Input Listeners
+      ctrlHoldBtn.addEventListener("click", () => {
+        save.controlMode = "hold";
+        persistSave();
+        renderMenuOptions();
+        updateHud();
+      });
+
+      ctrlTapBtn.addEventListener("click", () => {
+        save.controlMode = "tap";
+        persistSave();
+        renderMenuOptions();
+        updateHud();
+      });
+
+      modeSwitchBtn.addEventListener("click", () => {
+        save.controlMode = save.controlMode === "hold" ? "tap" : "hold";
+        persistSave();
+        renderMenuOptions();
+        updateHud();
+        showToast(`Switched to ${save.controlMode.toUpperCase()} mode`);
+      });
+
+      soundBtn.addEventListener("click", () => {
+        save.soundEnabled = !save.soundEnabled;
+        persistSave();
+        updateHud();
+        showToast(save.soundEnabled ? "Sound ON" : "Sound OFF");
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        if (state === "playing") pauseGame();
+        else if (state === "paused") resumeGame();
+      });
+
+      startBtn.addEventListener("click", startGame);
+      resumeBtn.addEventListener("click", resumeGame);
+      restartFromPauseBtn.addEventListener("click", startGame);
+      menuFromPauseBtn.addEventListener("click", openMenu);
+      retryBtn.addEventListener("click", startGame);
+      menuFromOverBtn.addEventListener("click", openMenu);
+
+      copyChallengeBtn.addEventListener("click", async () => {
+        const text = challengeText.value;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast("Challenge copied to clipboard!");
+            return;
+          }
+        } catch {}
+        challengeText.focus();
+        challengeText.select();
+        try {
+          document.execCommand("copy");
+          showToast("Challenge copied!");
+        } catch {
+          showToast("Highlight & copy the text box below");
+        }
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+        if (state === "playing") {
+          performPrimaryAction();
+        }
+      });
+
+      window.addEventListener("pointerup", releasePrimaryAction);
+      window.addEventListener("pointercancel", releasePrimaryAction);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+          if (state === "playing") {
+            e.preventDefault();
+            if (!e.repeat || save.controlMode === "hold") {
+              performPrimaryAction();
+            }
+          }
+        } else if (e.code === "KeyP" || e.code === "Escape") {
+          if (state === "playing") pauseGame();
+          else if (state === "paused") resumeGame();
+        } else if (e.code === "KeyR") {
+          if (state === "playing" || state === "paused" || state === "gameover") {
+            startGame();
+          }
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+          releasePrimaryAction();
+        }
+      });
+
+      // Init
+      renderMenuOptions();
+      updateHud();
+      setOverlay("menu");
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
