@@ -67,6 +67,11 @@
       color: #ffd07b;
     }
 
+    .pill.heat {
+      border-color: #ff5400;
+      color: #ff9e6d;
+    }
+
     .hud-btn {
       pointer-events: auto;
       background: rgba(34, 22, 14, 0.9);
@@ -285,6 +290,7 @@
       <div class="pill" id="bestHud">BEST: 0</div>
       <div class="pill" id="nuggetHud">NUGGETS: 0</div>
       <div class="pill" id="comboHud">COMBO: x1</div>
+      <div class="pill heat" id="heatHud">HEAT LV.1</div>
     </div>
     <div class="hud-group">
       <button class="hud-btn" id="modeSwitchBtn" type="button">MODE: HOLD</button>
@@ -298,7 +304,7 @@
     <div class="card">
       <h1>Rogue Airfryer</h1>
       <p class="subtitle">
-        Blast across a chaotic kitchen on a grease-jet! Dodge flying forks, runaway Roombas, and sloshing milk waves while grabbing golden nuggets for score multipliers.
+        Blast across a chaotic kitchen on a grease-jet! Heat rises the longer you survive—speed climbs, gaps tighten, and flying forks, Roombas, milk waves, and hot toast launch faster.
       </p>
 
       <div class="section-label">Control Style</div>
@@ -505,6 +511,22 @@
           osc.start(now);
           osc.stop(now + 0.16);
         }
+        playHeatUp() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        }
         playCrash() {
           const ctx = this.ensureCtx();
           if (!ctx) return;
@@ -533,6 +555,7 @@
       const bestHud = document.getElementById("bestHud");
       const nuggetHud = document.getElementById("nuggetHud");
       const comboHud = document.getElementById("comboHud");
+      const heatHud = document.getElementById("heatHud");
 
       const modeSwitchBtn = document.getElementById("modeSwitchBtn");
       const soundBtn = document.getElementById("soundBtn");
@@ -592,12 +615,14 @@
       let inputHeld = false;
       let jetSoundCooldown = 0;
 
+      let runElapsed = 0;
+      let heatLevel = 1;
       let score = 0;
       let distancePoints = 0;
       let bonusPoints = 0;
       let combo = 1;
       let comboTimer = 0;
-      let worldSpeed = 340;
+      let worldSpeed = 350;
       let shakeTime = 0;
       let shakeMagnitude = 0;
       let flashAlpha = 0;
@@ -628,11 +653,17 @@
         return 68;
       }
 
+      function getDifficultyFactor() {
+        // Ramps smoothly with run time and never stops scaling
+        return 1 + Math.min(2.4, runElapsed * 0.032) + Math.max(0, (runElapsed - 45) * 0.014);
+      }
+
       function updateHud() {
         scoreHud.textContent = `SCORE: ${Math.floor(score)}`;
         bestHud.textContent = `BEST: ${Math.floor(save.bestScore)}`;
         nuggetHud.textContent = `NUGGETS: ${save.nuggets}`;
         comboHud.textContent = `COMBO: x${combo}`;
+        heatHud.textContent = `HEAT LV.${heatLevel}`;
         modeSwitchBtn.textContent = `MODE: ${save.controlMode.toUpperCase()}`;
         soundBtn.textContent = `SOUND: ${save.soundEnabled ? "ON" : "OFF"}`;
       }
@@ -687,14 +718,16 @@
         player.vy = 0;
         player.tilt = 0;
 
+        runElapsed = 0;
+        heatLevel = 1;
         score = 0;
         distancePoints = 0;
         bonusPoints = 0;
         combo = 1;
         comboTimer = 0;
-        worldSpeed = 340;
-        spawnTimer = 0.75;
-        nuggetTimer = 0.5;
+        worldSpeed = 350;
+        spawnTimer = 0.65;
+        nuggetTimer = 0.55;
         shakeTime = 0;
         flashAlpha = 0;
         inputHeld = false;
@@ -778,61 +811,89 @@
         finalBest.textContent = String(Math.floor(save.bestScore));
         finalNuggets.textContent = String(save.nuggets);
 
-        challengeText.value = `Can you beat ${total} in Rogue Airfryer? My best is ${Math.floor(save.bestScore)} — no excuses.`;
+        challengeText.value = `Can you beat ${total} (Heat Lv.${heatLevel}) in Rogue Airfryer? My best is ${Math.floor(save.bestScore)} — no excuses.`;
         setOverlay("gameover");
       }
 
       // Hazard & Nugget Spawning
-      function spawnHazard() {
+      function spawnSingleHazard(extraOffsetX = 0) {
         const counterTop = getCounterTop();
         const ceiling = getCeilingTop();
         const playHeight = counterTop - ceiling;
+        const diff = getDifficultyFactor();
         const roll = Math.random();
 
-        if (roll < 0.38) {
-          // Flying Fork
+        if (roll < 0.32) {
+          // Flying Fork (faster weave as heat rises)
           const y = ceiling + 24 + Math.random() * Math.max(40, playHeight - 95);
           hazards.push({
             type: "fork",
-            x: viewW + 50,
+            x: viewW + 50 + extraOffsetX,
             y,
             w: 58,
             h: 20,
-            vx: -(worldSpeed * (1.12 + Math.random() * 0.25)),
-            vy: Math.sin(Math.random() * 6) * 35,
+            vx: -(worldSpeed * (1.14 + Math.min(0.45, (diff - 1) * 0.16) + Math.random() * 0.2)),
+            vy: 0,
             phase: Math.random() * Math.PI * 2,
+            weaveAmp: 42 * Math.min(2.1, diff),
             passed: false
           });
-        } else if (roll < 0.72) {
-          // Runaway Roomba on the counter
+        } else if (roll < 0.58) {
+          // Runaway Roomba on the counter (hops more frequently at high heat)
           const w = 56;
           const h = 24;
           hazards.push({
             type: "roomba",
-            x: viewW + 40,
+            x: viewW + 40 + extraOffsetX,
             y: counterTop - h,
             w,
             h,
-            vx: -(worldSpeed * 1.05),
+            vx: -(worldSpeed * (1.06 + Math.min(0.3, (diff - 1) * 0.1))),
             vy: 0,
-            hopTimer: 0.6 + Math.random() * 0.8,
+            hopTimer: Math.max(0.35, 0.95 - (diff - 1) * 0.2) + Math.random() * 0.5,
+            hopBoost: Math.min(170, (diff - 1) * 65),
             passed: false
           });
-        } else {
+        } else if (roll < 0.8) {
           // Sloshing Milk Wave
-          const h = 38 + Math.random() * 28;
+          const h = Math.min(76, 36 + Math.random() * 24 + (diff - 1) * 8);
           const y = ceiling + 36 + Math.random() * Math.max(50, playHeight - h - 60);
           hazards.push({
             type: "milk",
-            x: viewW + 45,
+            x: viewW + 45 + extraOffsetX,
             y,
             w: 52,
             h,
-            vx: -(worldSpeed * 0.96),
+            vx: -(worldSpeed * 0.98),
             vy: 0,
             wavePhase: Math.random() * Math.PI * 2,
+            waveAmp: 28 * Math.min(2.0, diff),
             passed: false
           });
+        } else {
+          // Launching Hot Toast slice
+          const y = ceiling + 30 + Math.random() * Math.max(45, playHeight - 85);
+          hazards.push({
+            type: "toast",
+            x: viewW + 48 + extraOffsetX,
+            y,
+            w: 40,
+            h: 34,
+            vx: -(worldSpeed * (1.2 + Math.min(0.4, (diff - 1) * 0.14))),
+            vy: (Math.random() < 0.5 ? -1 : 1) * (55 + (diff - 1) * 35),
+            spin: 0,
+            spinSpeed: (Math.random() < 0.5 ? -1 : 1) * (6 + diff * 2.5),
+            passed: false
+          });
+        }
+      }
+
+      function spawnHazardWave() {
+        const diff = getDifficultyFactor();
+        spawnSingleHazard(0);
+        // At higher heat levels, occasionally spawn a staggered second hazard for tighter dodges
+        if (diff > 1.45 && Math.random() < Math.min(0.45, (diff - 1.45) * 0.25)) {
+          spawnSingleHazard(Math.max(190, 270 - (diff - 1) * 35));
         }
       }
 
@@ -882,7 +943,6 @@
         if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
         if (jetSoundCooldown > 0) jetSoundCooldown -= dt;
 
-        // Ambient particles even on menu
         if (state === "menu") {
           scrollBg1 = (scrollBg1 + 90 * dt) % 600;
           scrollBg2 = (scrollBg2 + 180 * dt) % 400;
@@ -891,7 +951,18 @@
 
         if (state !== "playing") return;
 
-        worldSpeed = Math.min(720, 340 + distancePoints * 0.22);
+        runElapsed += dt;
+        const nextHeat = 1 + Math.floor(runElapsed / 12);
+        if (nextHeat > heatLevel) {
+          heatLevel = nextHeat;
+          sound.playHeatUp();
+          shakeTime = Math.max(shakeTime, 0.12);
+          shakeMagnitude = Math.max(shakeMagnitude, 4.5);
+          addFloatText(player.x + 30, player.y - 22, `HEAT LV.${heatLevel}!`, "#ff7b1c");
+        }
+
+        // Continuous speed escalation as time goes on
+        worldSpeed = Math.min(860, 350 + runElapsed * 7.5 + distancePoints * 0.16);
         scrollBg1 = (scrollBg1 + worldSpeed * 0.25 * dt) % 600;
         scrollBg2 = (scrollBg2 + worldSpeed * 0.65 * dt) % 400;
 
@@ -953,22 +1024,24 @@
           }
         }
 
-        // Distance score
-        distancePoints += (worldSpeed * 0.045) * dt;
+        // Distance score scales slightly with heat level
+        distancePoints += (worldSpeed * 0.045 * (1 + (heatLevel - 1) * 0.08)) * dt;
         score = distancePoints + bonusPoints;
 
-        // Spawners
+        // Spawners tighten as heat rises
+        const diff = getDifficultyFactor();
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
-          spawnHazard();
-          const minGap = Math.max(0.68, 1.38 - worldSpeed * 0.0009);
-          spawnTimer = minGap + Math.random() * 0.55;
+          spawnHazardWave();
+          const minGap = Math.max(0.42, 1.25 / Math.pow(diff, 0.55));
+          const jitter = Math.max(0.22, 0.5 / Math.pow(diff, 0.4));
+          spawnTimer = minGap + Math.random() * jitter;
         }
 
         nuggetTimer -= dt;
         if (nuggetTimer <= 0) {
           spawnNugget();
-          nuggetTimer = 1.1 + Math.random() * 1.1;
+          nuggetTimer = 1.05 + Math.random() * 1.05;
         }
 
         // Update hazards
@@ -977,13 +1050,13 @@
           h.x += h.vx * dt;
 
           if (h.type === "fork") {
-            h.phase += dt * 5.5;
-            h.y += Math.cos(h.phase) * 42 * dt;
+            h.phase += dt * (5.5 + (diff - 1) * 2.2);
+            h.y += Math.cos(h.phase) * h.weaveAmp * dt;
           } else if (h.type === "roomba") {
             h.hopTimer -= dt;
             if (h.hopTimer <= 0 && h.y + h.h >= counterTop - 1) {
-              h.vy = -290;
-              h.hopTimer = 1.1 + Math.random() * 0.9;
+              h.vy = -(290 + h.hopBoost);
+              h.hopTimer = Math.max(0.45, 1.15 - (diff - 1) * 0.22) + Math.random() * 0.65;
             }
             h.vy += 980 * dt;
             h.y += h.vy * dt;
@@ -992,13 +1065,23 @@
               h.vy = 0;
             }
           } else if (h.type === "milk") {
-            h.wavePhase += dt * 6;
-            h.y += Math.sin(h.wavePhase) * 28 * dt;
+            h.wavePhase += dt * (6 + (diff - 1) * 2);
+            h.y += Math.sin(h.wavePhase) * h.waveAmp * dt;
+          } else if (h.type === "toast") {
+            h.y += h.vy * dt;
+            h.spin += h.spinSpeed * dt;
+            if (h.y < ceiling + 10) {
+              h.y = ceiling + 10;
+              h.vy = Math.abs(h.vy);
+            } else if (h.y + h.h > counterTop - 6) {
+              h.y = counterTop - 6 - h.h;
+              h.vy = -Math.abs(h.vy);
+            }
           }
 
           if (!h.passed && h.x + h.w < player.x) {
             h.passed = true;
-            const pts = 10 * combo;
+            const pts = 10 * combo * Math.min(4, Math.ceil(heatLevel / 2));
             bonusPoints += pts;
             score = distancePoints + bonusPoints;
             addFloatText(player.x + 20, player.y - 10, `+${pts}`, "#a8ff78");
@@ -1006,16 +1089,17 @@
 
           if (rectsOverlap(player, h, 5)) {
             const reasonMap = {
-              fork: ["Forked!", "A flying dinner fork punctured your airfryer basket."],
+              fork: ["Forked!", "A high-speed dinner fork punctured your airfryer basket."],
               roomba: ["Roomba Takedown!", "A rogue robot vacuum clipped your grease jet."],
-              milk: ["Short Circuited!", "A sloshing wave of cold milk splashed your coils."]
+              milk: ["Short Circuited!", "A sloshing wave of cold milk splashed your coils."],
+              toast: ["Toasted!", "A spinning slice of scorching toast knocked you offline."]
             };
             const [t, s] = reasonMap[h.type] || ["Wiped Out!", "Kitchen chaos got the best of you."];
             triggerGameOver(t, s);
             return;
           }
 
-          if (h.x + h.w < -80) {
+          if (h.x + h.w < -90) {
             hazards.splice(i, 1);
           }
         }
@@ -1023,7 +1107,7 @@
         // Update nuggets
         for (let i = nuggets.length - 1; i >= 0; i--) {
           const n = nuggets[i];
-          n.x -= worldSpeed * 0.92 * dt;
+          n.x -= worldSpeed * 0.94 * dt;
           n.phase += dt * 5;
           const drawY = n.y + Math.sin(n.phase) * 7;
 
@@ -1031,7 +1115,7 @@
           if (rectsOverlap(player, nBox, 2)) {
             save.nuggets += 1;
             combo = Math.min(8, combo + 1);
-            comboTimer = 3.6;
+            comboTimer = 3.5;
             const gained = 25 * combo;
             bonusPoints += gained;
             score = distancePoints + bonusPoints;
@@ -1071,13 +1155,19 @@
       // Render Loop
       function drawKitchenBackground() {
         const counterTop = getCounterTop();
+        const heatTint = Math.min(0.28, (heatLevel - 1) * 0.035);
 
-        // Warm kitchen wall gradient
+        // Warm kitchen wall gradient (warms up as heat rises)
         const wallGrad = ctx.createLinearGradient(0, 0, 0, counterTop);
         wallGrad.addColorStop(0, "#241610");
-        wallGrad.addColorStop(1, "#3b2317");
+        wallGrad.addColorStop(1, heatTint > 0.08 ? "#4b2315" : "#3b2317");
         ctx.fillStyle = wallGrad;
         ctx.fillRect(0, 0, viewW, counterTop);
+
+        if (heatTint > 0) {
+          ctx.fillStyle = `rgba(255, 84, 0, ${heatTint * 0.35})`;
+          ctx.fillRect(0, 0, viewW, counterTop);
+        }
 
         // Backsplash tiles (parallax layer 1)
         ctx.strokeStyle = "rgba(255, 214, 165, 0.08)";
@@ -1112,7 +1202,7 @@
         ctx.fillRect(0, counterTop, viewW, viewH - counterTop);
 
         // Counter edge trim
-        ctx.fillStyle = "#ff9d2e";
+        ctx.fillStyle = heatLevel >= 4 ? "#ff5400" : "#ff9d2e";
         ctx.fillRect(0, counterTop, viewW, 5);
       }
 
@@ -1141,7 +1231,7 @@
         ctx.arc(player.w * 0.31, -2, 5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Angry/determined eyes on the front
+        // Determined eyes on the front
         ctx.fillStyle = "#fff8ee";
         ctx.beginPath();
         ctx.arc(player.w * 0.02, -4, 4.5, 0, Math.PI * 2);
@@ -1162,10 +1252,8 @@
           if (h.type === "fork") {
             ctx.save();
             ctx.translate(h.x + h.w * 0.5, h.y + h.h * 0.5);
-            // Handle
             ctx.fillStyle = "#d8dee9";
             ctx.fillRect(-h.w * 0.5, -3, h.w * 0.58, 6);
-            // Prongs (pointing left)
             ctx.fillRect(-h.w * 0.5, -9, 16, 3);
             ctx.fillRect(-h.w * 0.5, -1.5, 16, 3);
             ctx.fillRect(-h.w * 0.5, 6, 16, 3);
@@ -1179,7 +1267,6 @@
             roundRect(ctx, -h.w * 0.5, -h.h * 0.5, h.w, h.h, 11);
             ctx.fill();
             ctx.stroke();
-            // Bumper light
             ctx.fillStyle = "#ff4d4d";
             ctx.fillRect(-h.w * 0.45, -4, 7, 8);
             ctx.restore();
@@ -1192,6 +1279,20 @@
             roundRect(ctx, -h.w * 0.5, -h.h * 0.5, h.w, h.h, 14);
             ctx.fill();
             ctx.stroke();
+            ctx.restore();
+          } else if (h.type === "toast") {
+            ctx.save();
+            ctx.translate(h.x + h.w * 0.5, h.y + h.h * 0.5);
+            ctx.rotate(h.spin);
+            ctx.fillStyle = "#c68642";
+            ctx.strokeStyle = "#ff7b1c";
+            ctx.lineWidth = 2.5;
+            roundRect(ctx, -h.w * 0.5, -h.h * 0.5, h.w, h.h, 7);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#f3d5a5";
+            roundRect(ctx, -h.w * 0.35, -h.h * 0.34, h.w * 0.7, h.h * 0.68, 4);
+            ctx.fill();
             ctx.restore();
           }
         }
