@@ -1482,3 +1482,107 @@
   </script>
 </body>
 </html>
+const NUGGET_BALANCE_KEY = "kitchenchaos_nuggets_v1";
+const DAILY_NUGGET_KEY = "kitchenchaos_daily_nuggets_v1";
+const OWNED_SKINS_KEY = "kitchenchaos_owned_skins_v1";
+const EQUIPPED_SKIN_KEY = "kitchenchaos_equipped_skin_v1";
+const FREE_DAILY_NUGGET_CAP = 5;
+
+const SKINS = [
+  { id: "classic_chef", name: "Classic Apron", cost: 0, color: "#4cc9f0" },
+  { id: "crispy_gold", name: "Crispy Golden Pan", cost: 30, color: "#ffbe0b" },
+  { id: "ghost_pepper", name: "Ghost Pepper Flame", cost: 75, color: "#ff3b30" },
+  { id: "royal_skillet", name: "Royal Skillet Mythic", cost: 150, color: "#c77dff" }
+];
+
+function getTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getNuggets() {
+  try {
+    return Math.max(0, Number(localStorage.getItem(NUGGET_BALANCE_KEY) || 0));
+  } catch {
+    return 0;
+  }
+}
+
+function setNuggets(amount) {
+  try {
+    localStorage.setItem(NUGGET_BALANCE_KEY, String(Math.max(0, Math.floor(amount))));
+  } catch {}
+}
+
+function getDailyNuggetsEarnedToday() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DAILY_NUGGET_KEY) || "{}");
+    if (raw.day !== getTodayKey()) return 0;
+    return Math.max(0, Number(raw.earned || 0));
+  } catch {
+    return 0;
+  }
+}
+
+function recordDailyNuggetsEarned(amount) {
+  try {
+    const current = getDailyNuggetsEarnedToday();
+    localStorage.setItem(
+      DAILY_NUGGET_KEY,
+      JSON.stringify({ day: getTodayKey(), earned: current + amount })
+    );
+  } catch {}
+}
+
+function awardNuggets(baseAmount) {
+  const passActive = typeof isVipActive === "function" && isVipActive();
+  const multiplied = passActive ? baseAmount * 2 : baseAmount;
+
+  if (passActive) {
+    setNuggets(getNuggets() + multiplied);
+    return multiplied;
+  }
+
+  const alreadyToday = getDailyNuggetsEarnedToday();
+  const remainingCap = Math.max(0, FREE_DAILY_NUGGET_CAP - alreadyToday);
+  const granted = Math.min(multiplied, remainingCap);
+
+  if (granted > 0) {
+    setNuggets(getNuggets() + granted);
+    recordDailyNuggetsEarned(granted);
+  }
+  return granted;
+}
+
+function getOwnedSkins() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(OWNED_SKINS_KEY) || '["classic_chef"]');
+    return Array.isArray(parsed) && parsed.length ? parsed : ["classic_chef"];
+  } catch {
+    return ["classic_chef"];
+  }
+}
+
+function unlockOrEquipSkin(skinId) {
+  const skin = SKINS.find((s) => s.id === skinId);
+  if (!skin) return { ok: false, reason: "Skin not found" };
+
+  const owned = getOwnedSkins();
+  if (owned.includes(skin.id)) {
+    try { localStorage.setItem(EQUIPPED_SKIN_KEY, skin.id); } catch {}
+    return { ok: true, status: "equipped", skin };
+  }
+
+  const balance = getNuggets();
+  if (balance < skin.cost) {
+    return { ok: false, reason: `Need ${skin.cost} nuggets (you have ${balance})` };
+  }
+
+  setNuggets(balance - skin.cost);
+  owned.push(skin.id);
+  try {
+    localStorage.setItem(OWNED_SKINS_KEY, JSON.stringify(owned));
+    localStorage.setItem(EQUIPPED_SKIN_KEY, skin.id);
+  } catch {}
+  return { ok: true, status: "unlocked", skin };
+}
